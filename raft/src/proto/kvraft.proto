@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package kvraftpb;
+
+enum Op {
+    Unknown = 0;
+    Put = 1;
+    Append = 2;
+    Get = 3;
+}
+
+message PutAppendRequest {
+    string key = 1;
+    string value = 2;
+    Op op = 3;
+    uint64 client_id = 4;
+    uint64 seq_num = 5;
+}
+
+message PutAppendReply {
+    bool wrong_leader = 1;
+    string err = 2;
+}
+
+message GetRequest {
+    string key = 1;
+    uint64 client_id = 4;
+    uint64 seq_num = 5;
+}
+
+message GetReply {
+    bool wrong_leader = 1;
+    string err = 2;
+    string value = 3;
+}
+
+// Unified command submitted to Raft log.
+message KvCommand {
+    Op op = 1;
+    string key = 2;
+    string value = 3;
+    uint64 client_id = 4;
+    uint64 seq_num = 5;
+}
