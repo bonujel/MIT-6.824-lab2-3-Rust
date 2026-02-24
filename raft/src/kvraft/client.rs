@@ -1,5 +1,5 @@
-use std::fmt;
 use std::cell::Cell;
+use std::fmt;
 use std::sync::mpsc::sync_channel;
 use std::time::Duration;
 

@@ -8,6 +8,7 @@ pub mod raftpb {
             rpc install_snapshot(InstallSnapshotArgs) returns (InstallSnapshotReply);
         }
     }
+    #[allow(unused_imports)]
     pub use self::raft::{
         add_service as add_raft_service, Client as RaftClient, Service as RaftService,
     };
@@ -22,5 +23,6 @@ pub mod kvraftpb {
             rpc put_append(PutAppendRequest) returns (PutAppendReply);
         }
     }
+    #[allow(unused_imports)]
     pub use self::kv::{add_service as add_kv_service, Client as KvClient, Service as KvService};
 }

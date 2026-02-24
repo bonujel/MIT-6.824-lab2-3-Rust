@@ -31,8 +31,15 @@ enum Role {
 }
 
 pub enum ApplyMsg {
-    Command { data: Vec<u8>, index: u64 },
-    Snapshot { data: Vec<u8>, term: u64, index: u64 },
+    Command {
+        data: Vec<u8>,
+        index: u64,
+    },
+    Snapshot {
+        data: Vec<u8>,
+        term: u64,
+        index: u64,
+    },
 }
 
 #[derive(Default, Clone, Debug)]
@@ -52,7 +59,9 @@ impl State {
 }
 
 fn random_election_timeout() -> Duration {
-    Duration::from_millis(rand::thread_rng().gen_range(ELECTION_TIMEOUT_MIN, ELECTION_TIMEOUT_MAX + 1))
+    Duration::from_millis(
+        rand::thread_rng().gen_range(ELECTION_TIMEOUT_MIN, ELECTION_TIMEOUT_MAX + 1),
+    )
 }
 
 pub struct Raft {
@@ -152,13 +161,17 @@ impl Raft {
         // append a no-op in current term to help commit progress.
         if self.last_log_index() > self.commit_index {
             let t = self.current_term;
-            self.log.push(Entry { term: t, data: vec![] });
+            self.log.push(Entry {
+                term: t,
+                data: vec![],
+            });
             self.match_index[self.me] = self.last_log_index();
             self.persist();
         }
         self.update_state();
     }
 
+    #[allow(dead_code)]
     fn reset_election_timer(&mut self) {
         self.last_heartbeat = Instant::now();
         self.election_timeout = random_election_timeout();
@@ -373,10 +386,7 @@ impl Raft {
             Some(t) => t,
             None => return,
         };
-        let mut new_log = vec![Entry {
-            term,
-            data: vec![],
-        }];
+        let mut new_log = vec![Entry { term, data: vec![] }];
         let start = self.to_log_pos(index).unwrap() + 1;
         if start < self.log.len() {
             new_log.extend_from_slice(&self.log[start..]);
@@ -476,8 +486,8 @@ impl Node {
                     let rf = raft.lock().unwrap();
                     need_election = (rf.role == Role::Follower || rf.role == Role::Candidate)
                         && rf.last_heartbeat.elapsed() >= rf.election_timeout;
-                    need_heartbeat =
-                        rf.role == Role::Leader && rf.last_heartbeat.elapsed() >= HEARTBEAT_INTERVAL;
+                    need_heartbeat = rf.role == Role::Leader
+                        && rf.last_heartbeat.elapsed() >= HEARTBEAT_INTERVAL;
                 }
                 if need_election {
                     Node::do_election(&raft);
@@ -772,7 +782,8 @@ impl RaftService for Node {
         reply.term = rf.current_term;
         let can_vote = rf.voted_for.is_none() || rf.voted_for == Some(args.candidate_id);
         let up_to_date = args.last_log_term > rf.last_log_term()
-            || (args.last_log_term == rf.last_log_term() && args.last_log_index >= rf.last_log_index());
+            || (args.last_log_term == rf.last_log_term()
+                && args.last_log_index >= rf.last_log_index());
         if can_vote && up_to_date {
             rf.voted_for = Some(args.candidate_id);
             rf.reset_election_timer();
@@ -818,7 +829,6 @@ impl RaftService for Node {
             return Ok(reply);
         }
 
-        let mut changed = false;
         for (i, entry) in args.entries.iter().enumerate() {
             let idx = args.prev_log_index + 1 + i as u64;
             if idx <= rf.first_log_index() {
@@ -831,12 +841,10 @@ impl RaftService for Node {
                     for rest in args.entries.iter().skip(i + 1) {
                         rf.log.push(rest.clone());
                     }
-                    changed = true;
                     break;
                 }
             } else {
                 rf.log.push(entry.clone());
-                changed = true;
             }
         }
 
@@ -845,15 +853,14 @@ impl RaftService for Node {
             rf.apply_committed();
         }
         reply.success = true;
-        if changed || args.leader_commit > rf.commit_index {
-            rf.persist();
-        } else {
-            rf.persist();
-        }
+        rf.persist();
         Ok(reply)
     }
 
-    async fn install_snapshot(&self, args: InstallSnapshotArgs) -> labrpc::Result<InstallSnapshotReply> {
+    async fn install_snapshot(
+        &self,
+        args: InstallSnapshotArgs,
+    ) -> labrpc::Result<InstallSnapshotReply> {
         let mut rf = self.raft.lock().unwrap();
         if args.term < rf.current_term {
             return Ok(InstallSnapshotReply {

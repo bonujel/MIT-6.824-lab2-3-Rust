@@ -269,8 +269,7 @@ impl KvService for Node {
             match srv.rf.start(&cmd) {
                 Ok((index, _term)) => {
                     let (tx, rx) = oneshot::channel();
-                    srv.pending
-                        .insert(index, (arg.client_id, arg.seq_num, tx));
+                    srv.pending.insert(index, (arg.client_id, arg.seq_num, tx));
                     (index, rx)
                 }
                 Err(_) => {
@@ -316,8 +315,7 @@ impl KvService for Node {
             match srv.rf.start(&cmd) {
                 Ok((index, _term)) => {
                     let (tx, rx) = oneshot::channel();
-                    srv.pending
-                        .insert(index, (arg.client_id, arg.seq_num, tx));
+                    srv.pending.insert(index, (arg.client_id, arg.seq_num, tx));
                     (index, rx)
                 }
                 Err(_) => {

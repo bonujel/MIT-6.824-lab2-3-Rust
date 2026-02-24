@@ -166,7 +166,7 @@ impl Network {
         let eps = self.core.endpoints.lock().unwrap();
         let mut server = None;
         if let Some(Some(server_name)) = eps.connections.get(client_name) {
-            server = eps.servers[server_name].clone();
+            server.clone_from(&eps.servers[server_name]);
         }
         EndInfo {
             enabled: eps.enabled[client_name],
@@ -179,9 +179,10 @@ impl Network {
     fn is_server_dead(&self, client_name: &str, server_name: &str, server_id: usize) -> bool {
         let eps = self.core.endpoints.lock().unwrap();
         !eps.enabled[client_name]
-            || eps.servers.get(server_name).map_or(true, |o| {
-                o.as_ref().map(|s| s.core.id != server_id).unwrap_or(true)
-            })
+            || eps
+                .servers
+                .get(server_name)
+                .is_none_or(|o| o.as_ref().map(|s| s.core.id != server_id).unwrap_or(true))
     }
 
     async fn process_rpc(&self, rpc: Rpc) -> Result<Vec<u8>> {

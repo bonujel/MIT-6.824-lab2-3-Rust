@@ -37,6 +37,7 @@ pub enum Value {
 #[derive(Debug, Clone)]
 pub struct Write(Vec<u8>, Vec<u8>);
 
+#[derive(Debug, Clone, Copy)]
 pub enum Column {
     Write,
     Data,
@@ -71,9 +72,7 @@ impl KvTable {
         let start = ts_start_inclusive.unwrap_or(0);
         let end = ts_end_inclusive.unwrap_or(u64::MAX);
         // BTreeMap range query: find the latest entry in [start, end]
-        map.range((key.clone(), start)..=(key, end))
-            .rev()
-            .next()
+        map.range((key.clone(), start)..=(key, end)).next_back()
     }
 
     // Writes a record to a specified column in MemoryStorage.
@@ -114,13 +113,19 @@ impl transaction::Service for MemoryStorage {
         let start_ts = req.start_ts;
 
         // Check for locks in [0, start_ts]
-        if table.read(key.clone(), Column::Lock, Some(0), Some(start_ts)).is_some() {
+        if table
+            .read(key.clone(), Column::Lock, Some(0), Some(start_ts))
+            .is_some()
+        {
             // Key is locked — back off and clean up if needed
             drop(table);
             self.back_off_maybe_clean_up_lock(start_ts, key.clone());
             // Retry after cleanup
             let table = self.data.lock().unwrap();
-            if table.read(key.clone(), Column::Lock, Some(0), Some(start_ts)).is_some() {
+            if table
+                .read(key.clone(), Column::Lock, Some(0), Some(start_ts))
+                .is_some()
+            {
                 return Ok(GetResponse { value: vec![] });
             }
             // Find the latest write
@@ -131,7 +136,9 @@ impl transaction::Service for MemoryStorage {
                 if let Some((_, Value::Vector(data))) =
                     table.read(key, Column::Data, Some(data_ts), Some(data_ts))
                 {
-                    return Ok(GetResponse { value: data.clone() });
+                    return Ok(GetResponse {
+                        value: data.clone(),
+                    });
                 }
             }
             return Ok(GetResponse { value: vec![] });
@@ -145,7 +152,9 @@ impl transaction::Service for MemoryStorage {
             if let Some((_, Value::Vector(data))) =
                 table.read(key, Column::Data, Some(data_ts), Some(data_ts))
             {
-                return Ok(GetResponse { value: data.clone() });
+                return Ok(GetResponse {
+                    value: data.clone(),
+                });
             }
         }
 
@@ -180,12 +189,7 @@ impl transaction::Service for MemoryStorage {
             start_ts,
             Value::Vector(req.value),
         );
-        table.write(
-            key,
-            Column::Lock,
-            start_ts,
-            Value::Vector(req.primary),
-        );
+        table.write(key, Column::Lock, start_ts, Value::Vector(req.primary));
 
         Ok(PrewriteResponse { success: true })
     }
@@ -238,20 +242,15 @@ impl MemoryStorage {
 
         // Check if the primary key has been committed
         // by looking for a write record for the primary key at lock_ts
-        if let Some(_) = table.read(
-            primary.clone(),
-            Column::Write,
-            Some(lock_ts + 1),
-            None,
-        ) {
+        if table
+            .read(primary.clone(), Column::Write, Some(lock_ts + 1), None)
+            .is_some()
+        {
             // Primary committed — roll forward this secondary
             // Find the commit_ts from the primary's write column
-            if let Some(((_, commit_ts), _)) = table.read(
-                primary,
-                Column::Write,
-                Some(lock_ts + 1),
-                None,
-            ) {
+            if let Some(((_, commit_ts), _)) =
+                table.read(primary, Column::Write, Some(lock_ts + 1), None)
+            {
                 let commit_ts = *commit_ts;
                 // Write to write column
                 table.write(
